@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airdrop Checklist</title>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--tx:#1b1f27;--mu:#6b7280;--bd:#e3e6ec;--ac:#2563eb;--ok:#16a34a;--dg:#dc2626}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c25;--tx:#e8ebf1;--mu:#8b93a3;--bd:#272c38;--ac:#5b8cff;--ok:#34d399;--dg:#f87171}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:20px;margin:4px 0 12px}
+  .stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+  .bar{height:8px;background:var(--bd);border-radius:99px;overflow:hidden;margin-top:8px}
+  .bar>i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  input,textarea,select,button{font:inherit;color:var(--tx)}
+  input[type=text],input[type=date],textarea,select{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;width:100%}
+  .row input[type=text]{flex:1;min-width:140px;width:auto}
+  .row input[type=date]{width:auto}
+  button{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;cursor:pointer}
+  button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+  button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+  button.sm{padding:4px 8px;font-size:13px}
+  .day{font-size:13px;font-weight:600;color:var(--mu);margin:16px 2px 6px;display:flex;justify-content:space-between}
+  .item{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;gap:12px}
+  .item.done{opacity:.6}
+  .item.done .t{text-decoration:line-through}
+  .chk{width:22px;height:22px;margin-top:2px;accent-color:var(--ok);flex:none;cursor:pointer}
+  .body{flex:1;min-width:0}
+  .t{font-weight:600;word-break:break-word}
+  .meta{font-size:12px;color:var(--mu);margin-top:2px}
+  .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .links a{font-size:13px;color:var(--ac);border:1px solid var(--bd);border-radius:99px;padding:2px 10px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  details{margin-top:8px;font-size:13px}
+  details pre{white-space:pre-wrap;word-break:break-word;margin:6px 0 0;font:inherit;color:var(--mu)}
+  .note{margin-top:8px;font-size:13px;padding:6px 8px}
+  .acts{display:flex;gap:6px;margin-top:8px;align-items:center}
+  .del{color:var(--dg)}
+  .empty{text-align:center;color:var(--mu);padding:40px 10px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-start;justify-content:center;padding:20px;overflow:auto;z-index:9}
+  .modal.show{display:flex}
+  .box{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;width:100%;max-width:560px}
+  .box h2{margin:0 0 10px;font-size:17px}
+  label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
+  textarea{min-height:140px;resize:vertical}
+  .hint{font-size:12px;color:var(--mu);margin-top:6px}
+  .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:99px;font-size:13px;display:none;z-index:10}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Airdrop Checklist</h1>
+
+  <div class="stat">
+    <div><b id="sDone">0</b> / <b id="sAll">0</b> garapan selesai <span id="sPct" style="color:var(--mu)"></span></div>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+
+  <div class="row">
+    <button id="tAll" class="on" onclick="setTab('all')">Semua</button>
+    <button id="tBelum" onclick="setTab('belum')">Belum</button>
+    <button id="tSudah" onclick="setTab('sudah')">Sudah</button>
+    <span style="flex:1"></span>
+    <button class="pri" onclick="openAdd()">+ Tambah</button>
+    <button onclick="openImp()">Impor Telegram</button>
+  </div>
+  <div class="row">
+    <input type="text" id="q" placeholder="Cari judul, isi, catatan..." oninput="render()">
+    <input type="date" id="from" title="Tampilkan mulai tanggal" onchange="render()">
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<!-- Modal tambah -->
+<div class="modal" id="mAdd"><div class="box">
+  <h2>Tambah garapan manual</h2>
+  <label>Judul</label><input type="text" id="aJudul">
+  <label>Link (satu per baris)</label><textarea id="aLink" style="min-height:70px"></textarea>
+  <label>Tanggal</label><input type="date" id="aTgl">
+  <label>Catatan</label><input type="text" id="aCat">
+  <div class="row" style="margin-top:14px"><button class="pri" onclick="saveAdd()">Simpan</button><button onclick="closeM('mAdd')">Batal</button></div>
+</div></div>
+
+<!-- Modal impor -->
+<div class="modal" id="mImp"><div class="box">
+  <h2>Impor dari Telegram</h2>
+  <label>Mulai tanggal (hari X) &mdash; sampai hari ini</label>
+  <input type="date" id="iFrom">
+  <label>Opsi A: file hasil Export Chat History (format JSON)</label>
+  <input type="file" id="iFile" accept=".json,application/json">
+  <label>Opsi B: tempel teks pesan (pisahkan antar pesan dengan baris kosong)</label>
+  <textarea id="iText" placeholder="Tempel di sini..."></textarea>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--tx)">
+    <input type="checkbox" id="iFilter" checked> Hanya pesan yang berisi link atau kata kunci airdrop
+  </label>
+  <div class="hint">Kata kunci: airdrop, claim, testnet, quest, task, garapan, retro, mint, whitelist, waitlist, points, campaign. Pesan duplikat otomatis dilewati.</div>
+  <div class="row" style="margin-top:14px"><button class="pri" id="iGo" onclick="doImport()">Impor</button><button onclick="closeM('mImp')">Tutup</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var DATA = [];
+var TAB = 'all';
+var KW = /airdrop|claim|testnet|quest|task|garapan|retro|mint|whitelist|waitlist|points|campaign/i;
+var URLRE = /https?:\/\/[^\s<>"')\]]+/g;
+
+/* ---------- Adapter: Apps Script, atau localStorage saat dibuka lokal ---------- */
+var HAS_GS = typeof google !== 'undefined' && google.script && google.script.run;
+function call(name) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (HAS_GS) {
+    return new Promise(function (res, rej) {
+      google.script.run.withSuccessHandler(res).withFailureHandler(rej)[name].apply(google.script.run, args);
+    });
+  }
+  return Promise.resolve(localApi[name].apply(null, args));
+}
+var localApi = {
+  _get: function () { try { return JSON.parse(localStorage.getItem('airdrops') || '[]'); } catch (e) { return []; } },
+  _put: function (a) { try { localStorage.setItem('airdrops', JSON.stringify(a)); } catch (e) {} },
+  getAll: function () { return this._get(); },
+  addItems: function (items) {
+    var a = this._get(), seen = {}, n = 0;
+    a.forEach(function (x) { seen[x.id] = 1; });
+    items.forEach(function (it) {
+      var id = it.id || 'l-' + Math.random().toString(36).slice(2, 10);
+      if (seen[id]) return; seen[id] = 1; n++;
+      a.push({ id: id, tanggal: it.tanggal || today(), judul: it.judul || '', link: it.link || '', isi: it.isi || '',
+        sumber: it.sumber || 'manual', status: 'belum', catatan: it.catatan || '', dibuat: new Date().toISOString(), selesai: '' });
+    });
+    this._put(a); return n;
+  },
+  setStatus: function (id, st) { var a = this._get(); a.forEach(function (x) { if (x.id === id) { x.status = st; x.selesai = st === 'sudah' ? new Date().toISOString() : ''; } }); this._put(a); return true; },
+  setNote: function (id, n) { var a = this._get(); a.forEach(function (x) { if (x.id === id) x.catatan = n; }); this._put(a); return true; },
+  removeItem: function (id) { this._put(this._get().filter(function (x) { return x.id !== id; })); return true; }
+};
+
+/* ---------- Util ---------- */
+function $(id) { return document.getElementById(id); }
+function today() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 2600); }
+function closeM(id) { $(id).classList.remove('show'); }
+function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
+function firstLine(t) { var l = String(t).split('\n').map(function (s) { return s.trim(); }).filter(Boolean)[0] || '(tanpa judul)'; return l.length > 90 ? l.slice(0, 87) + '...' : l; }
+function fmtDay(d) {
+  var p = d.split('-'); if (p.length !== 3) return d;
+  var dt = new Date(+p[0], +p[1] - 1, +p[2]);
+  return dt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
+
+/* ---------- Render ---------- */
+function setTab(t) {
+  TAB = t;
+  ['All', 'Belum', 'Sudah'].forEach(function (n) { $('t' + n).className = (t === n.toLowerCase()) ? 'on' : ''; });
+  render();
+}
+
+function render() {
+  var done = DATA.filter(function (x) { return x.status === 'sudah'; }).length;
+  $('sDone').textContent = done; $('sAll').textContent = DATA.length;
+  var pct = DATA.length ? Math.round(done * 100 / DATA.length) : 0;
+  $('sPct').textContent = DATA.length ? '(' + pct + '%)' : '';
+  $('bar').style.width = pct + '%';
+
+  var q = $('q').value.trim().toLowerCase(), from = $('from').value;
+  var rows = DATA.filter(function (x) {
+    if (TAB !== 'all' && x.status !== TAB) return false;
+    if (from && x.tanggal < from) return false;
+    if (q && (x.judul + ' ' + x.isi + ' ' + x.catatan + ' ' + x.link).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  }).sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : (a.dibuat < b.dibuat ? 1 : -1); });
+
+  if (!rows.length) { $('list').innerHTML = '<div class="empty">Belum ada garapan. Klik "Impor Telegram" atau "+ Tambah".</div>'; return; }
+
+  var html = '', cur = '';
+  rows.forEach(function (x) {
+    if (x.tanggal !== cur) {
+      cur = x.tanggal;
+      var day = rows.filter(function (r) { return r.tanggal === cur; });
+      var dd = day.filter(function (r) { return r.status === 'sudah'; }).length;
+      html += '<div class="day"><span>' + esc(fmtDay(cur)) + '</span><span>' + dd + '/' + day.length + '</span></div>';
+    }
+    var links = (x.link ? x.link.split('\n') : []).filter(Boolean).map(function (u) {
+      return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(hostOf(u)) + '</a>';
+    }).join('');
+    var id = esc(x.id);
+    html += '<div class="item' + (x.status === 'sudah' ? ' done' : '') + '">' +
+      '<input class="chk" type="checkbox" ' + (x.status === 'sudah' ? 'checked' : '') + ' data-id="' + id + '" onchange="toggle(this)">' +
+      '<div class="body"><div class="t">' + esc(x.judul) + '</div>' +
+      '<div class="meta">' + esc(x.sumber) + (x.selesai ? ' &middot; selesai ' + esc(String(x.selesai).slice(0, 10)) : '') + '</div>' +
+      (links ? '<div class="links">' + links + '</div>' : '') +
+      (x.isi && x.isi !== x.judul ? '<details><summary>Lihat pesan</summary><pre>' + esc(x.isi) + '</pre></details>' : '') +
+      '<input type="text" class="note" placeholder="Catatan (wallet, progres, deadline)..." value="' + esc(x.catatan) + '" data-id="' + id + '" onchange="saveNote(this)">' +
+      '<div class="acts"><button class="sm del" data-id="' + id + '" onclick="del(this)">Hapus</button></div>' +
+      '</div></div>';
+  });
+  $('list').innerHTML = html;
+}
+
+/* ---------- Aksi ---------- */
+function find(id) { return DATA.filter(function (x) { return x.id === id; })[0]; }
+
+function toggle(el) {
+  var it = find(el.getAttribute('data-id')); if (!it) return;
+  var st = el.checked ? 'sudah' : 'belum';
+  it.status = st; it.selesai = st === 'sudah' ? new Date().toISOString() : '';
+  render();
+  call('setStatus', it.id, st).catch(function () { toast('Gagal simpan, coba lagi'); load(); });
+}
+
+function saveNote(el) {
+  var it = find(el.getAttribute('data-id')); if (!it) return;
+  it.catatan = el.value;
+  call('setNote', it.id, el.value).catch(function () { toast('Gagal simpan catatan'); });
+}
+
+function del(el) {
+  var it = find(el.getAttribute('data-id')); if (!it) return;
+  if (!confirm('Hapus "' + it.judul + '"?')) return;
+  DATA = DATA.filter(function (x) { return x.id !== it.id; });
+  render();
+  call('removeItem', it.id).catch(function () { toast('Gagal hapus'); load(); });
+}
+
+function openAdd() { $('aJudul').value = ''; $('aLink').value = ''; $('aCat').value = ''; $('aTgl').value = today(); $('mAdd').classList.add('show'); }
+function saveAdd() {
+  var j = $('aJudul').value.trim(); if (!j) { toast('Judul wajib diisi'); return; }
+  var links = uniq($('aLink').value.split('\n').map(function (s) { return s.trim(); }));
+  var item = { judul: j, link: links.join('\n'), tanggal: $('aTgl').value || today(), catatan: $('aCat').value.trim(), isi: j, sumber: 'manual' };
+  call('addItems', [item]).then(function () { closeM('mAdd'); toast('Ditambahkan'); load(); }).catch(function () { toast('Gagal menambah'); });
+}
+
+/* ---------- Impor ---------- */
+function openImp() {
+  var d = new Date(); d.setDate(d.getDate() - 7); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  if (!$('iFrom').value) $('iFrom').value = d.toISOString().slice(0, 10);
+  $('mImp').classList.add('show');
+}
+
+function keep(text, links) {
+  if (!$('iFilter').checked) return true;
+  return links.length > 0 || KW.test(text);
+}
+
+function parseTelegramJson(obj, from, to) {
+  var msgs = obj.messages || [];
+  if (!msgs.length && obj.chats && obj.chats.list) {
+    obj.chats.list.forEach(function (c) { (c.messages || []).forEach(function (m) { m._chat = c.name; msgs.push(m); }); });
+  }
+  var chat = obj.name || obj.id || 'telegram';
+  var out = [];
+  msgs.forEach(function (m) {
+    if (m.type && m.type !== 'message') return;
+    var date = String(m.date || '').slice(0, 10);
+    if (!date || date < from || date > to) return;
+    var ents = m.text_entities || (Array.isArray(m.text) ? m.text.map(function (p) { return typeof p === 'string' ? { type: 'plain', text: p } : p; }) : [{ type: 'plain', text: String(m.text || '') }]);
+    var text = ents.map(function (e) { return e.text || ''; }).join('').trim();
+    if (!text) return;
+    var links = [];
+    ents.forEach(function (e) {
+      if (e.type === 'link') links.push(e.text);
+      if (e.type === 'text_link' && e.href) links.push(e.href);
+    });
+    (text.match(URLRE) || []).forEach(function (u) { links.push(u); });
+    links = uniq(links);
+    if (!keep(text, links)) return;
+    out.push({ id: 'tg-' + (obj.id || m._chat || chat) + '-' + m.id, tanggal: date, judul: firstLine(text), link: links.join('\n'), isi: text, sumber: 'tg:' + (m._chat || chat) });
+  });
+  return out;
+}
+
+function parsePasted(text, from, to) {
+  var out = [];
+  text.split(/\n\s*\n/).forEach(function (blk) {
+    blk = blk.trim(); if (!blk) return;
+    var date = to;
+    var m = blk.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/);
+    if (m) date = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    else { var m2 = blk.match(/(\d{4})-(\d{2})-(\d{2})/); if (m2) date = m2[0]; }
+    if (date < from || date > to) return;
+    var links = uniq(blk.match(URLRE) || []);
+    if (!keep(blk, links)) return;
+    out.push({ tanggal: date, judul: firstLine(blk), link: links.join('\n'), isi: blk, sumber: 'tg:tempel' });
+  });
+  return out;
+}
+
+function doImport() {
+  var from = $('iFrom').value;
+  if (!from) { toast('Isi tanggal mulai dulu'); return; }
+  var to = today();
+  var file = $('iFile').files[0], txt = $('iText').value.trim();
+  if (!file && !txt) { toast('Pilih file JSON atau tempel teks'); return; }
+  $('iGo').disabled = true;
+
+  var finish = function (items) {
+    if (!items.length) { $('iGo').disabled = false; toast('Tidak ada pesan cocok di rentang itu'); return; }
+    call('addItems', items).then(function (n) {
+      $('iGo').disabled = false;
+      toast(n + ' baru ditambahkan, ' + (items.length - n) + ' duplikat dilewati');
+      $('iFile').value = ''; $('iText').value = '';
+      closeM('mImp'); load();
+    }).catch(function () { $('iGo').disabled = false; toast('Impor gagal'); });
+  };
+
+  if (file) {
+    var r = new FileReader();
+    r.onload = function () {
+      try { finish(parseTelegramJson(JSON.parse(r.result), from, to)); }
+      catch (e) { $('iGo').disabled = false; toast('File JSON tidak valid'); }
+    };
+    r.readAsText(file);
+  } else {
+    finish(parsePasted(txt, from, to));
+  }
+}
+
+/* ---------- Init ---------- */
+function load() {
+  call('getAll').then(function (rows) { DATA = rows || []; render(); })
+    .catch(function () { toast('Gagal memuat data'); });
+}
+load();
+</script>
+</body>
+</html>
