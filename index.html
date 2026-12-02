@@ -47,6 +47,11 @@
   label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
   textarea{min-height:140px;resize:vertical}
   .hint{font-size:12px;color:var(--mu);margin-top:6px}
+  .stat2{display:none;margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px;border:1px solid var(--bd)}
+  .stat2.run{border-color:var(--ac)}.stat2.ok{border-color:var(--ok);color:var(--ok)}.stat2.err{border-color:var(--dg);color:var(--dg)}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .pbw{height:6px;background:var(--bd);border-radius:99px;overflow:hidden;margin-top:8px}.pbw>i{display:block;height:100%;background:var(--ac);width:0;transition:width .2s}
   .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:99px;font-size:13px;display:none;z-index:10}
 </style>
 </head>
@@ -99,6 +104,7 @@
   </label>
   <div class="hint">Kata kunci: airdrop, claim, testnet, quest, task, garapan, retro, mint, whitelist, waitlist, points, campaign. Pesan duplikat otomatis dilewati.</div>
   <div class="row" style="margin-top:14px"><button class="pri" id="iGo" onclick="doImport()">Impor</button><button onclick="closeM('mImp')">Tutup</button></div>
+  <div id="iStat" class="stat2"><span id="iSpin" class="spin"></span><span id="iMsg"></span><div id="iPbw" class="pbw"><i id="iPb"></i></div></div>
 </div></div>
 
 <div class="toast" id="toast"></div>
@@ -118,7 +124,8 @@ function call(name) {
       google.script.run.withSuccessHandler(res).withFailureHandler(rej)[name].apply(google.script.run, args);
     });
   }
-  return Promise.resolve(localApi[name].apply(null, args));
+  try { return Promise.resolve(localApi[name].apply(localApi, args)); }
+  catch (e) { return Promise.reject(e); }
 }
 var localApi = {
   _get: function () { try { return JSON.parse(localStorage.getItem('airdrops') || '[]'); } catch (e) { return []; } },
@@ -239,6 +246,7 @@ function saveAdd() {
 
 /* ---------- Impor ---------- */
 function openImp() {
+  setStat('');
   var d = new Date(); d.setDate(d.getDate() - 7); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   if (!$('iFrom').value) $('iFrom').value = d.toISOString().slice(0, 10);
   $('mImp').classList.add('show');
@@ -327,37 +335,77 @@ function parsePasted(text, from, to) {
   return out;
 }
 
+function setStat(msg, kind, pct) {
+  var el = $('iStat');
+  el.style.display = msg ? 'block' : 'none';
+  el.className = 'stat2 ' + (kind || '');
+  $('iMsg').textContent = msg || '';
+  $('iSpin').style.display = kind === 'run' ? 'inline-block' : 'none';
+  $('iPbw').style.display = (pct == null) ? 'none' : 'block';
+  $('iPb').style.width = (pct || 0) + '%';
+}
+function busy(on) { $('iGo').disabled = on; $('iGo').textContent = on ? 'Memproses...' : 'Impor'; }
+
+function sendBatches(items) {
+  var size = 200, total = items.length, added = 0, i = 0;
+  function next() {
+    if (i >= total) return Promise.resolve(added);
+    var part = items.slice(i, i + size);
+    return call('addItems', part).then(function (n) {
+      added += (n || 0); i += size;
+      var done = Math.min(i, total);
+      setStat('Menyimpan ke Sheet: ' + done + ' / ' + total + ' pesan...', 'run', Math.round(done * 100 / total));
+      return next();
+    });
+  }
+  return next();
+}
+
 function doImport() {
   var from = $('iFrom').value;
-  if (!from) { toast('Isi tanggal mulai dulu'); return; }
+  if (!from) { setStat('Isi tanggal mulai dulu.', 'err'); return; }
   var to = today();
   var file = $('iFile').files[0], txt = $('iText').value.trim();
-  if (!file && !txt) { toast('Pilih file JSON atau tempel teks'); return; }
-  $('iGo').disabled = true;
+  if (!file && txt.length < 5) { setStat('Pilih file JSON atau tempel teks pesan.', 'err'); return; }
+  busy(true);
 
   var finish = function (items) {
-    if (!items.length) { $('iGo').disabled = false; toast('Tidak ada pesan cocok di rentang itu'); return; }
-    call('addItems', items).then(function (n) {
-      $('iGo').disabled = false;
-      toast(n + ' baru ditambahkan, ' + (items.length - n) + ' duplikat dilewati');
+    if (!items.length) {
+      busy(false);
+      setStat('Selesai, tapi 0 pesan cocok sejak ' + from + '. Coba ubah tanggal atau matikan filter kata kunci.', 'err');
+      return;
+    }
+    setStat('Ditemukan ' + items.length + ' pesan. Menghubungi server, tunggu beberapa detik...', 'run', 0);
+    sendBatches(items).then(function (n) {
+      busy(false);
+      setStat('Selesai: ' + n + ' baru ditambahkan, ' + (items.length - n) + ' duplikat dilewati.', 'ok', 100);
       $('iFile').value = ''; $('iText').value = '';
-      closeM('mImp'); load();
-    }).catch(function (e) { $('iGo').disabled = false; toast('Gagal simpan ke Sheet: ' + (e && e.message ? e.message : e)); });
+      load();
+    }).catch(function (e) {
+      busy(false);
+      setStat('Gagal simpan ke Sheet: ' + (e && e.message ? e.message : e), 'err');
+    });
   };
 
   if (file) {
+    setStat('Membaca file ' + file.name + ' (' + Math.round(file.size / 1024) + ' KB)...', 'run');
     var r = new FileReader();
+    r.onerror = function () { busy(false); setStat('Gagal membaca file.', 'err'); };
     r.onload = function () {
-      var obj, items;
-      try { obj = parseLoose(String(r.result)); }
-      catch (e) { $('iGo').disabled = false; toast('JSON rusak: ' + e.message); return; }
-      try { items = parseTelegramJson(obj, from, to); }
-      catch (e) { $('iGo').disabled = false; toast('Struktur tidak dikenali: ' + e.message); return; }
-      finish(items);
+      setStat('Memproses isi file...', 'run');
+      setTimeout(function () {
+        var obj, items;
+        try { obj = parseLoose(String(r.result)); }
+        catch (e) { busy(false); setStat('JSON rusak: ' + e.message, 'err'); return; }
+        try { items = parseTelegramJson(obj, from, to); }
+        catch (e) { busy(false); setStat('Struktur tidak dikenali: ' + e.message, 'err'); return; }
+        finish(items);
+      }, 30);
     };
     r.readAsText(file);
   } else {
-    finish(parsePasted(txt, from, to));
+    setStat('Memproses teks...', 'run');
+    setTimeout(function () { finish(parsePasted(txt, from, to)); }, 30);
   }
 }
 
