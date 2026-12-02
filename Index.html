@@ -249,16 +249,51 @@ function keep(text, links) {
   return links.length > 0 || KW.test(text);
 }
 
-function parseTelegramJson(obj, from, to) {
-  var msgs = obj.messages || [];
-  if (!msgs.length && obj.chats && obj.chats.list) {
-    obj.chats.list.forEach(function (c) { (c.messages || []).forEach(function (m) { m._chat = c.name; msgs.push(m); }); });
+/* Parser toleran: BOM, JSON biasa, koma sisa, satu objek per baris (NDJSON), teks di sekitar JSON. */
+function parseLoose(s) {
+  s = s.replace(/^﻿/, '').trim();
+  if (!s) throw new Error('file kosong');
+  try { return JSON.parse(s); } catch (e1) {}
+  try { return JSON.parse(s.replace(/,\s*([}\]])/g, '$1')); } catch (e2) {}
+  var lines = s.split(/\r?\n/).map(function (l) { return l.trim().replace(/,$/, ''); }).filter(Boolean);
+  try { return lines.map(function (l) { return JSON.parse(l); }); } catch (e3) {}
+  var a = s.search(/[\[{]/), b = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']'));
+  if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e4) {} }
+  if (/^\s*</.test(s)) throw new Error('ini file HTML, ulangi export dengan format JSON');
+  try { JSON.parse(s); } catch (e) { throw new Error(e.message); }
+}
+
+function msgDate(m) {
+  if (m.date_unixtime) {
+    var d = new Date(Number(m.date_unixtime) * 1000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 10);
   }
+  if (typeof m.date === 'number') {
+    var d2 = new Date(m.date * 1000); d2.setMinutes(d2.getMinutes() - d2.getTimezoneOffset());
+    return d2.toISOString().slice(0, 10);
+  }
+  return String(m.date || '').slice(0, 10);
+}
+
+function parseTelegramJson(obj, from, to) {
+  var msgs = [];
+  if (Array.isArray(obj)) {
+    obj.forEach(function (x) { if (x && x.messages) msgs = msgs.concat(x.messages); else msgs.push(x); });
+  } else if (obj && Array.isArray(obj.messages)) {
+    msgs = obj.messages;
+  } else if (obj && obj.chats && obj.chats.list) {
+    obj.chats.list.forEach(function (c) { (c.messages || []).forEach(function (m) { m._chat = c.name; msgs.push(m); }); });
+  } else if (obj && obj.result && Array.isArray(obj.result)) {
+    msgs = obj.result.map(function (u) { return u.channel_post || u.message; }).filter(Boolean);
+  }
+  if (!msgs.length) throw new Error('tidak ada daftar pesan (messages) di file');
+  obj = Array.isArray(obj) ? {} : obj;
   var chat = obj.name || obj.id || 'telegram';
   var out = [];
   msgs.forEach(function (m) {
+    if (!m || typeof m !== 'object') return;
     if (m.type && m.type !== 'message') return;
-    var date = String(m.date || '').slice(0, 10);
+    var date = msgDate(m);
     if (!date || date < from || date > to) return;
     var ents = m.text_entities || (Array.isArray(m.text) ? m.text.map(function (p) { return typeof p === 'string' ? { type: 'plain', text: p } : p; }) : [{ type: 'plain', text: String(m.text || '') }]);
     var text = ents.map(function (e) { return e.text || ''; }).join('').trim();
@@ -313,8 +348,12 @@ function doImport() {
   if (file) {
     var r = new FileReader();
     r.onload = function () {
-      try { finish(parseTelegramJson(JSON.parse(r.result), from, to)); }
-      catch (e) { $('iGo').disabled = false; toast('File JSON tidak valid'); }
+      var obj, items;
+      try { obj = parseLoose(String(r.result)); }
+      catch (e) { $('iGo').disabled = false; toast('JSON rusak: ' + e.message); return; }
+      try { items = parseTelegramJson(obj, from, to); }
+      catch (e) { $('iGo').disabled = false; toast('Struktur tidak dikenali: ' + e.message); return; }
+      finish(items);
     };
     r.readAsText(file);
   } else {
