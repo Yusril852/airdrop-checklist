@@ -58,6 +58,7 @@
 <body>
 <div class="wrap">
   <h1>Airdrop Checklist <small style="font-size:11px;color:var(--mu);font-weight:400">v2</small></h1>
+  <div class="row" style="align-items:center;margin-bottom:12px"><span id="mode" style="flex:1;font-size:12px"></span><button class="sm" onclick="openCfg()">Pengaturan</button></div>
 
   <div class="stat">
     <div><b id="sDone">0</b> / <b id="sAll">0</b> garapan selesai <span id="sPct" style="color:var(--mu)"></span></div>
@@ -107,6 +108,16 @@
   <div id="iStat" class="stat2"><span id="iSpin" class="spin"></span><span id="iMsg"></span><div id="iPbw" class="pbw"><i id="iPb"></i></div></div>
 </div></div>
 
+<!-- Modal pengaturan -->
+<div class="modal" id="mCfg"><div class="box">
+  <h2>Sambungkan ke Google Sheet</h2>
+  <label>URL Web App Apps Script (berakhiran /exec)</label><input type="text" id="cUrl">
+  <label>Kunci akses (sama dengan Script Property API_KEY)</label><input type="text" id="cKey" autocomplete="off">
+  <div class="hint">Disimpan hanya di browser ini. Jangan taruh kunci di kode atau di repo.</div>
+  <div class="row" style="margin-top:14px"><button class="pri" onclick="saveCfg()">Simpan &amp; tes</button><button onclick="closeM('mCfg')">Tutup</button><button class="del" onclick="clearCfg()">Putuskan</button></div>
+  <div id="cStat" class="hint" style="font-size:13px"></div>
+</div></div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -124,6 +135,7 @@ function call(name) {
       google.script.run.withSuccessHandler(res).withFailureHandler(rej)[name].apply(google.script.run, args);
     });
   }
+  if (remoteOn()) return remote(name, args);
   try { return Promise.resolve(localApi[name].apply(localApi, args)); }
   catch (e) { return Promise.reject(e); }
 }
@@ -146,6 +158,50 @@ var localApi = {
   setNote: function (id, n) { var a = this._get(); a.forEach(function (x) { if (x.id === id) x.catatan = n; }); this._put(a); return true; },
   removeItem: function (id) { this._put(this._get().filter(function (x) { return x.id !== id; })); return true; }
 };
+
+/* ---------- Mode jarak jauh: halaman di GitHub Pages bicara ke Apps Script lewat fetch ---------- */
+var DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbyJXlYnaON9qy73QeiJvBe-fZG-goLpcfbX-zJuvCTYSc9_1cN4yLgbRFccfQPHNwCHFA/exec';
+function cfgGet() { try { return JSON.parse(localStorage.getItem('adcfg') || '{}'); } catch (e) { return {}; } }
+function cfgSet(c) { try { localStorage.setItem('adcfg', JSON.stringify(c)); } catch (e) {} }
+function remoteOn() { var c = cfgGet(); return !HAS_GS && !!c.url && !!c.key; }
+function remote(name, args) {
+  var c = cfgGet();
+  return fetch(c.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // text/plain: tanpa preflight CORS
+    body: JSON.stringify({ action: name, key: c.key, args: args })
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j.ok) throw new Error(j.error || 'error dari server');
+    return j.data;
+  });
+}
+function updateMode(err) {
+  var el = $('mode');
+  if (HAS_GS) { el.textContent = 'Tersambung ke Google Sheet'; el.style.color = 'var(--ok)'; }
+  else if (remoteOn()) {
+    el.textContent = err ? 'Gagal terhubung ke Sheet: ' + err : 'Tersambung ke Google Sheet (jarak jauh)';
+    el.style.color = err ? 'var(--dg)' : 'var(--ok)';
+  } else { el.textContent = 'MODE LOKAL: data hanya di browser ini, TIDAK masuk ke Sheet'; el.style.color = 'var(--dg)'; }
+}
+function openCfg() {
+  var c = cfgGet();
+  $('cUrl').value = c.url || DEFAULT_URL; $('cKey').value = c.key || ''; setCfgStat('');
+  $('mCfg').classList.add('show');
+}
+function setCfgStat(m, ok) { var e = $('cStat'); e.textContent = m; e.style.color = ok ? 'var(--ok)' : 'var(--dg)'; }
+function saveCfg() {
+  var url = $('cUrl').value.trim(), key = $('cKey').value.trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)) { setCfgStat('URL harus berakhiran /exec'); return; }
+  if (!key) { setCfgStat('Kunci akses wajib diisi'); return; }
+  cfgSet({ url: url, key: key });
+  setCfgStat('Menguji koneksi...', true);
+  remote('getAll', []).then(function (rows) {
+    setCfgStat('Berhasil. ' + rows.length + ' garapan di Sheet.', true);
+    DATA = rows; updateMode(); render();
+    setTimeout(function () { closeM('mCfg'); }, 900);
+  }).catch(function (e) { setCfgStat('Gagal: ' + e.message); updateMode(e.message); });
+}
+function clearCfg() { cfgSet({}); updateMode(); closeM('mCfg'); load(); }
 
 /* ---------- Util ---------- */
 function $(id) { return document.getElementById(id); }
@@ -411,10 +467,12 @@ function doImport() {
 
 /* ---------- Init ---------- */
 function load() {
-  call('getAll').then(function (rows) { DATA = rows || []; render(); })
-    .catch(function () { toast('Gagal memuat data'); });
+  call('getAll').then(function (rows) { DATA = rows || []; render(); updateMode(); })
+    .catch(function (e) { updateMode(e && e.message ? e.message : String(e)); toast('Gagal memuat data'); });
 }
+updateMode();
 load();
+if (!HAS_GS && !remoteOn()) openCfg();
 </script>
 </body>
 </html>
