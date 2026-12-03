@@ -19,9 +19,13 @@ function doGet() {
 
 function doPost(e) {
   try {
+    var body = {};
+    try { body = JSON.parse(e.postData.contents); } catch (x) {}
+    // Panggilan API dari halaman yang di-host di luar Apps Script (mis. GitHub Pages)
+    if (body && body.action) return api_(body);
     var key = PropertiesService.getScriptProperties().getProperty('WEBHOOK_KEY');
     if (!key || !e.parameter || e.parameter.key !== key) return ok_('forbidden');
-    var u = JSON.parse(e.postData.contents);
+    var u = body;
     var m = u.channel_post || u.message;
     if (!m) return ok_('skip');
     var text = m.text || m.caption || '';
@@ -61,6 +65,33 @@ function setWebhook() {
     '?url=' + encodeURIComponent(url + '?key=' + key) +
     '&allowed_updates=' + encodeURIComponent('["channel_post","message"]'));
   Logger.log(res.getContentText());
+}
+
+/* ---------- API JSON untuk halaman di luar Apps Script (GitHub Pages) ---------- */
+/** Wajib isi Script Property API_KEY (string acak panjang). Halaman mengirim kunci yang sama. */
+function api_(b) {
+  var key = PropertiesService.getScriptProperties().getProperty('API_KEY');
+  if (!key) return json_({ ok: false, error: 'API_KEY belum diisi di Script Properties' });
+  if (b.key !== key) return json_({ ok: false, error: 'Kunci akses salah' });
+  var a = b.args || [];
+  try {
+    var data;
+    switch (b.action) {
+      case 'getAll': data = getAll(); break;
+      case 'addItems': data = addItems(a[0]); break;
+      case 'setStatus': data = setStatus(a[0], a[1]); break;
+      case 'setNote': data = setNote(a[0], a[1]); break;
+      case 'removeItem': data = removeItem(a[0]); break;
+      default: return json_({ ok: false, error: 'aksi tidak dikenal' });
+    }
+    return json_({ ok: true, data: data });
+  } catch (err) {
+    return json_({ ok: false, error: String(err) });
+  }
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
 /* ---------- API untuk UI (google.script.run) ---------- */
@@ -119,9 +150,10 @@ function setStatus(id, status) {
     var r = rowOf_(id);
     if (!r) return false;
     var sh = sheet_();
-    var done = status === 'sudah';
-    sh.getRange(r, 7).setValue(done ? 'sudah' : 'belum');
-    sh.getRange(r, 10).setValue(done ? Utilities.formatDate(new Date(), 'Asia/Jakarta', "yyyy-MM-dd'T'HH:mm:ss") : '');
+    // status: belum | proses (kuning) | sudah (hijau) | gagal (merah)
+    var st = ['belum', 'proses', 'sudah', 'gagal'].indexOf(status) >= 0 ? status : 'belum';
+    sh.getRange(r, 7).setValue(st);
+    sh.getRange(r, 10).setValue(st === 'sudah' ? Utilities.formatDate(new Date(), 'Asia/Jakarta', "yyyy-MM-dd'T'HH:mm:ss") : '');
     return true;
   } finally {
     lock.releaseLock();

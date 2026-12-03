@@ -6,15 +6,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Airdrop Checklist</title>
 <style>
-  :root{--bg:#f5f6f8;--card:#fff;--tx:#1b1f27;--mu:#6b7280;--bd:#e3e6ec;--ac:#2563eb;--ok:#16a34a;--dg:#dc2626}
-  @media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c25;--tx:#e8ebf1;--mu:#8b93a3;--bd:#272c38;--ac:#5b8cff;--ok:#34d399;--dg:#f87171}}
+  :root{--bg:#f5f6f8;--card:#fff;--tx:#1b1f27;--mu:#6b7280;--bd:#e3e6ec;--ac:#2563eb;--ok:#16a34a;--wa:#eab308;--dg:#dc2626}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c25;--tx:#e8ebf1;--mu:#8b93a3;--bd:#272c38;--ac:#5b8cff;--ok:#34d399;--wa:#facc15;--dg:#f87171}}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
   .wrap{max-width:760px;margin:0 auto;padding:16px}
   h1{font-size:20px;margin:4px 0 12px}
   .stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:12px}
-  .bar{height:8px;background:var(--bd);border-radius:99px;overflow:hidden;margin-top:8px}
-  .bar>i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+  .bar{height:8px;background:var(--bd);border-radius:99px;overflow:hidden;margin-top:8px;display:flex}
+  .bar>i{display:block;height:100%;width:0;transition:width .3s}
+  .bar>i.g,.dot.g{background:var(--ok)}.bar>i.y,.dot.y{background:var(--wa)}.bar>i.r,.dot.r{background:var(--dg)}.dot.n{background:var(--bd)}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--mu)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   input,textarea,select,button{font:inherit;color:var(--tx)}
   input[type=text],input[type=date],textarea,select{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;width:100%}
@@ -25,10 +28,41 @@
   button.on{background:var(--ac);border-color:var(--ac);color:#fff}
   button.sm{padding:4px 8px;font-size:13px}
   .day{font-size:13px;font-weight:600;color:var(--mu);margin:16px 2px 6px;display:flex;justify-content:space-between}
-  .item{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;gap:12px}
-  .item.done{opacity:.6}
-  .item.done .t{text-decoration:line-through}
-  .chk{width:22px;height:22px;margin-top:2px;accent-color:var(--ok);flex:none;cursor:pointer}
+  .item{position:relative;background:var(--card);border:1px solid var(--bd);border-left:5px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;gap:12px}
+  .item.st-sudah{border-left-color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,var(--card));opacity:.75}
+  .item.st-sudah .t,.item.st-gagal .t{text-decoration:line-through}
+  .item.st-proses{border-left-color:var(--wa);background:color-mix(in srgb,var(--wa) 12%,var(--card))}
+  .item.st-gagal{border-left-color:var(--dg);background:color-mix(in srgb,var(--dg) 8%,var(--card));opacity:.8}
+  .sbar{display:flex;gap:6px;flex-wrap:wrap}
+  .sb{padding:5px 11px;font-size:13px;border-radius:99px;font-weight:600}
+  .sb.ok{color:var(--ok);border-color:var(--ok)}.sb.wa{color:#a16207;border-color:var(--wa)}.sb.no{color:var(--dg);border-color:var(--dg)}
+  @media (prefers-color-scheme:dark){.sb.wa{color:var(--wa)}}
+  .sb.ok.on{background:var(--ok);color:#fff}.sb.wa.on{background:var(--wa);color:#1b1f27}.sb.no.on{background:var(--dg);color:#fff}
+  .stl{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;margin-right:6px;color:#fff}
+  .stl.sudah{background:var(--ok)}.stl.proses{background:var(--wa);color:#1b1f27}.stl.gagal{background:var(--dg)}
+  /* bling: garapan yang memuat NEW atau TESTNET */
+  .item.hot{border-top-color:#a855f7;border-right-color:#a855f7;border-bottom-color:#a855f7;
+    background-image:linear-gradient(110deg,transparent 30%,rgba(168,85,247,.16) 50%,transparent 70%);background-size:250% 100%;
+    animation:glow 2.2s ease-in-out infinite,shine 3.2s linear infinite}
+  .item.hot::after{content:'\2728';position:absolute;top:6px;right:10px;font-size:16px;animation:twinkle 1.3s ease-in-out infinite}
+  @keyframes glow{0%,100%{box-shadow:0 0 6px rgba(168,85,247,.5),0 0 14px rgba(34,211,238,.25)}50%{box-shadow:0 0 14px rgba(236,72,153,.85),0 0 30px rgba(34,211,238,.6)}}
+  @keyframes shine{0%{background-position:150% 0}100%{background-position:-100% 0}}
+  @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.8) rotate(0)}50%{opacity:1;transform:scale(1.25) rotate(20deg)}}
+  mark.hot{color:#fff;font-weight:800;padding:0 5px;border-radius:5px;background:linear-gradient(90deg,#a855f7,#ec4899,#22d3ee,#a855f7);background-size:300% 100%;animation:shine2 2.4s linear infinite;text-shadow:0 0 6px rgba(255,255,255,.95)}
+  @keyframes shine2{to{background-position:300% 0}}
+  .bd{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.5px;padding:1px 9px;border-radius:99px;color:#fff;margin-right:6px;animation:pulse 1.2s ease-in-out infinite}
+  .bd.n{background:linear-gradient(90deg,#ec4899,#f97316);box-shadow:0 0 8px #ec4899}
+  .bd.t{background:linear-gradient(90deg,#8b5cf6,#22d3ee);box-shadow:0 0 8px #22d3ee}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  @media (prefers-reduced-motion:reduce){.item.hot,.item.hot::after,mark.hot,.bd{animation:none}}
+  /* lompat tanggal */
+  .jump{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin-bottom:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--bd)}
+  .jump input[type=date]{width:auto}.jump select{width:auto;max-width:190px}
+  .jump .jl{font-size:12px;color:var(--mu)}
+  .jump button.sm,.jump input,.jump select{padding:4px 8px;font-size:13px}
+  .day{scroll-margin-top:96px;border-radius:6px;padding:2px 4px}
+  .day.flash{animation:flashd 1.8s ease-out}
+  @keyframes flashd{0%,55%{background:var(--ac);color:#fff}100%{background:transparent}}
   .body{flex:1;min-width:0}
   .t{font-weight:600;word-break:break-word}
   .meta{font-size:12px;color:var(--mu);margin-top:2px}
@@ -62,20 +96,37 @@
 
   <div class="stat">
     <div><b id="sDone">0</b> / <b id="sAll">0</b> garapan selesai <span id="sPct" style="color:var(--mu)"></span></div>
-    <div class="bar"><i id="bar"></i></div>
+    <div class="bar"><i class="g" id="bG"></i><i class="y" id="bY"></i><i class="r" id="bR"></i></div>
+    <div class="legend">
+      <span><i class="dot g"></i>Selesai <b id="cG">0</b></span>
+      <span><i class="dot y"></i>Sedang dikerjakan <b id="cY">0</b></span>
+      <span><i class="dot r"></i>Tidak bisa <b id="cR">0</b></span>
+      <span><i class="dot n"></i>Belum <b id="cN">0</b></span>
+    </div>
   </div>
 
   <div class="row">
-    <button id="tAll" class="on" onclick="setTab('all')">Semua</button>
-    <button id="tBelum" onclick="setTab('belum')">Belum</button>
-    <button id="tSudah" onclick="setTab('sudah')">Sudah</button>
+    <button class="tb on" data-t="all" onclick="setTab('all')">Semua</button>
+    <button class="tb" data-t="belum" onclick="setTab('belum')">Belum</button>
+    <button class="tb" data-t="proses" onclick="setTab('proses')">Proses</button>
+    <button class="tb" data-t="sudah" onclick="setTab('sudah')">Selesai</button>
+    <button class="tb" data-t="gagal" onclick="setTab('gagal')">Tidak bisa</button>
+    <button class="tb" data-t="hot" onclick="setTab('hot')">&#10024; New/Testnet</button>
     <span style="flex:1"></span>
     <button class="pri" onclick="openAdd()">+ Tambah</button>
     <button onclick="openImp()">Impor Telegram</button>
   </div>
   <div class="row">
     <input type="text" id="q" placeholder="Cari judul, isi, catatan..." oninput="render()">
-    <input type="date" id="from" title="Tampilkan mulai tanggal" onchange="render()">
+  </div>
+  <div class="jump">
+    <span class="jl">Lompat ke tanggal</span>
+    <button class="sm" onclick="stepDay(1)" title="Tanggal lebih baru">&#8249; Baru</button>
+    <input type="date" id="jd" onchange="jumpTo(this.value)" title="Pilih tanggal (dd/mm/tttt)">
+    <button class="sm" onclick="stepDay(-1)" title="Tanggal lebih lama">Lama &#8250;</button>
+    <select id="jsel" onchange="jumpTo(this.value)"><option value="">Daftar tanggal...</option></select>
+    <button class="sm" onclick="jumpTo(today())">Hari ini</button>
+    <button class="sm" onclick="window.scrollTo({top:0,behavior:'smooth'})">&#8593; Atas</button>
   </div>
 
   <div id="list"></div>
@@ -103,7 +154,7 @@
   <label style="display:flex;gap:8px;align-items:center;color:var(--tx)">
     <input type="checkbox" id="iFilter" checked> Hanya pesan yang berisi link atau kata kunci airdrop
   </label>
-  <div class="hint">Kata kunci: airdrop, claim, testnet, quest, task, garapan, retro, mint, whitelist, waitlist, points, campaign. Pesan duplikat otomatis dilewati.</div>
+  <div class="hint">Kata kunci: airdrop, claim, testnet, quest, task, garapan, retro, mint, whitelist, waitlist, points, campaign, potential, new. Pesan duplikat otomatis dilewati.</div>
   <div class="row" style="margin-top:14px"><button class="pri" id="iGo" onclick="doImport()">Impor</button><button onclick="closeM('mImp')">Tutup</button></div>
   <div id="iStat" class="stat2"><span id="iSpin" class="spin"></span><span id="iMsg"></span><div id="iPbw" class="pbw"><i id="iPb"></i></div></div>
 </div></div>
@@ -123,7 +174,9 @@
 <script>
 var DATA = [];
 var TAB = 'all';
-var KW = /airdrop|claim|testnet|quest|task|garapan|retro|mint|whitelist|waitlist|points|campaign/i;
+var KW = /airdrop|claim|testnet|quest|task|garapan|retro|mint|whitelist|waitlist|points|campaign|potential|\bnew\b/i;
+var RE_TESTNET = /testnet/i, RE_NEW = /\bnew\b/i, RE_HOT = /(testnet|\bnew\b)/gi;
+var VDAYS = [], CURJ = '';
 var URLRE = /https?:\/\/[^\s<>"')\]]+/g;
 
 /* ---------- Adapter: Apps Script, atau localStorage saat dibuka lokal ---------- */
@@ -221,60 +274,108 @@ function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } c
 /* ---------- Render ---------- */
 function setTab(t) {
   TAB = t;
-  ['All', 'Belum', 'Sudah'].forEach(function (n) { $('t' + n).className = (t === n.toLowerCase()) ? 'on' : ''; });
+  var bs = document.querySelectorAll('.tb');
+  for (var i = 0; i < bs.length; i++) bs[i].className = 'tb' + (bs[i].getAttribute('data-t') === t ? ' on' : '');
   render();
 }
 
-function render() {
-  var done = DATA.filter(function (x) { return x.status === 'sudah'; }).length;
-  $('sDone').textContent = done; $('sAll').textContent = DATA.length;
-  var pct = DATA.length ? Math.round(done * 100 / DATA.length) : 0;
-  $('sPct').textContent = DATA.length ? '(' + pct + '%)' : '';
-  $('bar').style.width = pct + '%';
+function stOf(x) { return (x.status === 'sudah' || x.status === 'proses' || x.status === 'gagal') ? x.status : 'belum'; }
+function hotOf(x) {
+  var t = (x.judul || '') + ' ' + (x.isi || '');
+  return { tn: RE_TESTNET.test(t), nw: RE_NEW.test(t) };
+}
+function hl(text) { return esc(text).replace(RE_HOT, '<mark class="hot">$1</mark>'); }
+function fmtShort(d) { var p = String(d).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : d; }
 
-  var q = $('q').value.trim().toLowerCase(), from = $('from').value;
+function render() {
+  var c = { sudah: 0, proses: 0, gagal: 0, belum: 0 };
+  DATA.forEach(function (x) { c[stOf(x)]++; });
+  var n = DATA.length;
+  $('sDone').textContent = c.sudah; $('sAll').textContent = n;
+  $('sPct').textContent = n ? '(' + Math.round(c.sudah * 100 / n) + '%)' : '';
+  $('cG').textContent = c.sudah; $('cY').textContent = c.proses; $('cR').textContent = c.gagal; $('cN').textContent = c.belum;
+  $('bG').style.width = (n ? c.sudah * 100 / n : 0) + '%';
+  $('bY').style.width = (n ? c.proses * 100 / n : 0) + '%';
+  $('bR').style.width = (n ? c.gagal * 100 / n : 0) + '%';
+
+  var q = $('q').value.trim().toLowerCase();
   var rows = DATA.filter(function (x) {
-    if (TAB !== 'all' && x.status !== TAB) return false;
-    if (from && x.tanggal < from) return false;
+    if (TAB === 'hot') { var h = hotOf(x); if (!h.tn && !h.nw) return false; }
+    else if (TAB !== 'all' && stOf(x) !== TAB) return false;
     if (q && (x.judul + ' ' + x.isi + ' ' + x.catatan + ' ' + x.link).toLowerCase().indexOf(q) < 0) return false;
     return true;
   }).sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : (a.dibuat < b.dibuat ? 1 : -1); });
 
-  if (!rows.length) { $('list').innerHTML = '<div class="empty">Belum ada garapan. Klik "Impor Telegram" atau "+ Tambah".</div>'; return; }
+  var counts = {}; VDAYS = [];
+  rows.forEach(function (r) { if (!counts[r.tanggal]) { counts[r.tanggal] = 0; VDAYS.push(r.tanggal); } counts[r.tanggal]++; });
+  var sel = $('jsel'), opts = '<option value="">Daftar tanggal (' + VDAYS.length + ')...</option>';
+  VDAYS.forEach(function (d) { opts += '<option value="' + esc(d) + '">' + fmtShort(d) + ' (' + counts[d] + ')</option>'; });
+  sel.innerHTML = opts; sel.value = VDAYS.indexOf(CURJ) >= 0 ? CURJ : '';
+  if (VDAYS.length) { $('jd').min = VDAYS[VDAYS.length - 1]; $('jd').max = VDAYS[0]; }
+
+  if (!rows.length) { $('list').innerHTML = '<div class="empty">Tidak ada garapan di tampilan ini.</div>'; return; }
 
   var html = '', cur = '';
   rows.forEach(function (x) {
     if (x.tanggal !== cur) {
       cur = x.tanggal;
       var day = rows.filter(function (r) { return r.tanggal === cur; });
-      var dd = day.filter(function (r) { return r.status === 'sudah'; }).length;
-      html += '<div class="day"><span>' + esc(fmtDay(cur)) + '</span><span>' + dd + '/' + day.length + '</span></div>';
+      var dd = day.filter(function (r) { return stOf(r) === 'sudah'; }).length;
+      html += '<div class="day" id="day-' + esc(cur) + '"><span>' + esc(fmtDay(cur)) + ' &middot; ' + fmtShort(cur) + '</span><span>' + dd + '/' + day.length + '</span></div>';
     }
     var links = (x.link ? x.link.split('\n') : []).filter(Boolean).map(function (u) {
       return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(hostOf(u)) + '</a>';
     }).join('');
-    var id = esc(x.id);
-    html += '<div class="item' + (x.status === 'sudah' ? ' done' : '') + '">' +
-      '<input class="chk" type="checkbox" ' + (x.status === 'sudah' ? 'checked' : '') + ' data-id="' + id + '" onchange="toggle(this)">' +
-      '<div class="body"><div class="t">' + esc(x.judul) + '</div>' +
-      '<div class="meta">' + esc(x.sumber) + (x.selesai ? ' &middot; selesai ' + esc(String(x.selesai).slice(0, 10)) : '') + '</div>' +
+    var id = esc(x.id), st = stOf(x), h = hotOf(x);
+    var lab = { sudah: 'SELESAI', proses: 'SEDANG DIKERJAKAN', gagal: 'TIDAK BISA' };
+    var btn = function (v, text, k) {
+      return '<button class="sb ' + k + (st === v ? ' on' : '') + '" data-id="' + id + '" data-st="' + v + '" onclick="setSt(this)">' + text + '</button>';
+    };
+    html += '<div class="item st-' + st + ((h.tn || h.nw) ? ' hot' : '') + '">' +
+      '<div class="body"><div class="t">' + hl(x.judul) + '</div>' +
+      '<div class="meta">' +
+        (h.nw ? '<span class="bd n">NEW</span>' : '') + (h.tn ? '<span class="bd t">TESTNET</span>' : '') +
+        (st !== 'belum' ? '<span class="stl ' + st + '">' + lab[st] + '</span>' : '') +
+        esc(x.sumber) + (x.selesai ? ' &middot; selesai ' + esc(String(x.selesai).slice(0, 10)) : '') + '</div>' +
       (links ? '<div class="links">' + links + '</div>' : '') +
-      (x.isi && x.isi !== x.judul ? '<details><summary>Lihat pesan</summary><pre>' + esc(x.isi) + '</pre></details>' : '') +
+      (x.isi && x.isi !== x.judul ? '<details><summary>Lihat pesan</summary><pre>' + hl(x.isi) + '</pre></details>' : '') +
       '<input type="text" class="note" placeholder="Catatan (wallet, progres, deadline)..." value="' + esc(x.catatan) + '" data-id="' + id + '" onchange="saveNote(this)">' +
-      '<div class="acts"><button class="sm del" data-id="' + id + '" onclick="del(this)">Hapus</button></div>' +
+      '<div class="acts"><div class="sbar">' + btn('sudah', 'Selesai', 'ok') + btn('proses', 'Sedang dikerjakan', 'wa') + btn('gagal', 'Tidak bisa', 'no') +
+      '</div><span style="flex:1"></span><button class="sm del" data-id="' + id + '" onclick="del(this)">Hapus</button></div>' +
       '</div></div>';
   });
   $('list').innerHTML = html;
 }
 
+/* ---------- Lompat tanggal ---------- */
+function dayMs(d) { var p = d.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getTime(); }
+function jumpTo(d) {
+  if (!d || !VDAYS.length) return;
+  var best = VDAYS[0], diff = Infinity, t = dayMs(d);
+  VDAYS.forEach(function (v) { var k = Math.abs(dayMs(v) - t); if (k < diff) { diff = k; best = v; } });
+  var el = $('day-' + best); if (!el) return;
+  CURJ = best; $('jd').value = best; $('jsel').value = best;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  if (best !== d) toast('Tidak ada garapan tanggal ' + fmtShort(d) + '. Dilompatkan ke ' + fmtShort(best));
+}
+function stepDay(dir) {
+  if (!VDAYS.length) return;
+  var i = VDAYS.indexOf(CURJ); if (i < 0) i = 0;
+  i = Math.max(0, Math.min(VDAYS.length - 1, i - dir)); // daftar urut terbaru ke terlama
+  jumpTo(VDAYS[i]);
+}
+
 /* ---------- Aksi ---------- */
 function find(id) { return DATA.filter(function (x) { return x.id === id; })[0]; }
 
-function toggle(el) {
+function setSt(el) {
   var it = find(el.getAttribute('data-id')); if (!it) return;
-  var st = el.checked ? 'sudah' : 'belum';
+  var st = el.getAttribute('data-st');
+  if (stOf(it) === st) st = 'belum'; // klik status aktif sekali lagi = kembali ke belum
   it.status = st; it.selesai = st === 'sudah' ? new Date().toISOString() : '';
-  render();
+  var y = window.pageYOffset;
+  render(); window.scrollTo(0, y);
   call('setStatus', it.id, st).catch(function () { toast('Gagal simpan, coba lagi'); load(); });
 }
 
